@@ -8,7 +8,7 @@ var id = "experimental_patience";
 var name = "Experimental Patience";
 var description = "A theory about patience.";
 var authors = "Experimental Patience";
-var version = 4;
+var version = 5;
 
 var pCurrency;
 var tCurrency;
@@ -17,8 +17,8 @@ var upgrade;
 var pRate = BigNumber.TEN;
 
 var init = () => {
-    tCurrency = theory.createCurrency("T", "T");
     pCurrency = theory.createCurrency("P", "P");
+    tCurrency = theory.createCurrency("T", "T");
 
     upgrade = theory.createUpgrade(
         0,
@@ -33,17 +33,11 @@ var init = () => {
         let oldLevel = upgrade.level;
         let newLevel = oldLevel + amount;
 
-        let oldP = getPRate(oldLevel);
-        let newP = getPRate(newLevel);
-
-        let oldT = getTValue(oldLevel);
-        let newT = getTValue(newLevel);
-
         return Utils.getMathTo(
-            "\\dot{P}=" + oldP.toString(2) +
-            ",\\quad T=" + oldT.toString(2),
-            "\\dot{P}=" + newP.toString(2) +
-            ",\\quad T=" + newT.toString(2)
+            "\\dot{P}=" + getPRate(oldLevel).toString(2) +
+            ",\\quad T=" + getTValue(oldLevel).toString(2),
+            "\\dot{P}=" + getPRate(newLevel).toString(2) +
+            ",\\quad T=" + getTValue(newLevel).toString(2)
         );
     };
 
@@ -57,25 +51,14 @@ var init = () => {
         theory.invalidateSecondaryEquation();
     };
 
-    theory.createPublicationUpgrade(
-        0,
-        pCurrency,
-        1e10
-    );
+    // Permanent upgrades
+    theory.createPublicationUpgrade(0, pCurrency, 1e10);
 
-    // Buy All is free.
-    theory.createBuyAllUpgrade(
-        1,
-        pCurrency,
-        0
-    );
+    // Free Buy All
+    theory.createBuyAllUpgrade(1, pCurrency, 0);
 
-    // Autobuyer costs 1e50 P.
-    theory.createAutoBuyerUpgrade(
-        2,
-        pCurrency,
-        BigNumber.from("1e50")
-    );
+    // Autobuyer costs 1e50 P
+    theory.createAutoBuyerUpgrade(2, pCurrency, 1e50);
 
     updateRates();
 };
