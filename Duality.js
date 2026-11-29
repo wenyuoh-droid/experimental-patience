@@ -97,7 +97,7 @@ var getPublicationMultiplier = (tau) =>
 
 var getPublicationMultiplierFormula = (symbol) =>
     symbol + "^{0.1}";
-
+    
 var get2DGraphValue = () =>
     tCurrency.value.sign *
     (BigNumber.ONE + tCurrency.value.abs()).log10().toNumber();
