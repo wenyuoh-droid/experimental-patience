@@ -45,11 +45,11 @@ var init = () => {
         let oldP = BigNumber.TEN.pow(upgrade.level + 1);
         let newP = BigNumber.TEN.pow(upgrade.level + amount + 1);
 
-        let oldT = BigNumber.from(11).pow(upgrade.level);
-        let newT = BigNumber.from(11).pow(upgrade.level + amount);
+        let oldT = BigNumber.from(10) *
+            BigNumber.from(11).pow(upgrade.level) / oldP;
 
-        oldT = oldT.mul(10).div(oldP);
-        newT = newT.mul(10).div(newP);
+        let newT = BigNumber.from(10) *
+            BigNumber.from(11).pow(upgrade.level + amount) / newP;
 
         return Utils.getMathTo(
             "\\dot{P}=" + oldP.toString(2) +
@@ -71,11 +71,10 @@ var updateRates = () => {
 
     pRate = BigNumber.TEN.pow(level + 1);
 
-    let cost = BigNumber.from(10).mul(
-        BigNumber.from(11).pow(level)
-    );
+    let cost = BigNumber.from(10) *
+        BigNumber.from(11).pow(level);
 
-    tRate = cost.div(pRate);
+    tRate = cost / pRate;
 };
 
 var tick = (elapsedTime, multiplier) => {
