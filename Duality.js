@@ -8,7 +8,7 @@ var id = "experimental_patience";
 var name = "Experimental Patience";
 var description = "A theory about patience.";
 var authors = "Experimental Patience";
-var version = 1;
+var version = 2;
 
 var pCurrency;
 var tCurrency;
@@ -54,7 +54,6 @@ var init = () => {
 
         let candidateT = getTValue(upgrade.level);
 
-        // Keep only the highest T ever achieved.
         tCurrency.value = tCurrency.value.max(candidateT);
 
         theory.invalidatePrimaryEquation();
@@ -65,6 +64,13 @@ var init = () => {
         0,
         pCurrency,
         1e10
+    );
+
+    // Autobuyer costs 1e50 P.
+    theory.createAutoBuyerUpgrade(
+        1,
+        pCurrency,
+        BigNumber.from("1e50")
     );
 
     updateRates();
@@ -89,10 +95,7 @@ var updateRates = () => {
 var tick = (elapsedTime, multiplier) => {
     let dt = BigNumber.from(elapsedTime * multiplier);
 
-    // P increases continuously.
     pCurrency.value += dt * pRate;
-
-    // T does not increase during ticks.
 };
 
 var getPrimaryEquation = () =>
