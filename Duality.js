@@ -1,5 +1,5 @@
 
-import { ExponentialCost } from "./api/Costs";
+import { ExponentialCost, FreeCost } from "./api/Costs";
 import { BigNumber } from "./api/BigNumber";
 import { theory } from "./api/Theory";
 import { Utils } from "./api/Utils";
@@ -8,7 +8,7 @@ var id = "experimental_patience";
 var name = "Experimental Patience";
 var description = "A theory about patience.";
 var authors = "Experimental Patience";
-var version = 2;
+var version = 3;
 
 var pCurrency;
 var tCurrency;
@@ -27,9 +27,7 @@ var init = () => {
     );
 
     upgrade.getDescription = (_) =>
-        Utils.getMath(
-            "\\dot{P}=" + pRate.toString(2)
-        );
+        Utils.getMath("\\dot{P}=" + pRate.toString(2));
 
     upgrade.getInfo = (amount) => {
         let oldLevel = upgrade.level;
@@ -53,7 +51,6 @@ var init = () => {
         updateRates();
 
         let candidateT = getTValue(upgrade.level);
-
         tCurrency.value = tCurrency.value.max(candidateT);
 
         theory.invalidatePrimaryEquation();
@@ -66,9 +63,16 @@ var init = () => {
         1e10
     );
 
+    // Buy All is free.
+    theory.createBuyAllUpgrade(
+        1,
+        pCurrency,
+        new FreeCost()
+    );
+
     // Autobuyer costs 1e50 P.
     theory.createAutoBuyerUpgrade(
-        1,
+        2,
         pCurrency,
         BigNumber.from("1e50")
     );
@@ -83,9 +87,7 @@ var getTValue = (level) => {
     let cost = BigNumber.from(10) *
         BigNumber.from(11).pow(level);
 
-    let production = getPRate(level);
-
-    return cost / production;
+    return cost / getPRate(level);
 };
 
 var updateRates = () => {
@@ -94,7 +96,6 @@ var updateRates = () => {
 
 var tick = (elapsedTime, multiplier) => {
     let dt = BigNumber.from(elapsedTime * multiplier);
-
     pCurrency.value += dt * pRate;
 };
 
