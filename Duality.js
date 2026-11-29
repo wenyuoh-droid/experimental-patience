@@ -1,105 +1,106 @@
 
+import { ExponentialCost } from "./api/Costs";
 import { BigNumber } from "./api/BigNumber";
-import { CustomCost } from "./api/Costs";
 import { theory } from "./api/Theory";
 import { Utils } from "./api/Utils";
 
 var id = "experimental_patience";
 var name = "Experimental Patience";
-var description = "A theory about waiting.";
-var authors = "Your Name";
+var description = "A theory about patience.";
+var authors = "Experimental Patience";
 var version = 1;
 
-let tCurrency;
-let pCurrency;
-let upgrade;
+var pCurrency;
+var tCurrency;
+var upgrade;
 
-let init = () => {
-    // T is the main theory currency.
+var pRate = BigNumber.TEN;
+var tRate = BigNumber.ONE;
+
+var init = () => {
     tCurrency = theory.createCurrency("T", "T");
-
-    // P is the secondary, spendable currency.
     pCurrency = theory.createCurrency("P", "P");
 
-    // Main upgrade.
     upgrade = theory.createUpgrade(
         0,
         pCurrency,
-        new CustomCost(level =>
-            BigNumber.TEN * BigNumber.from(11).pow(level)
-        )
+        new ExponentialCost(10, Math.log2(11))
     );
 
-    let getDescription = level =>
-        "\\dot{P}=10^{" + (level + 1) + "}";
+    updateRates();
 
-    upgrade.getDescription = () =>
-        Utils.getMath(getDescription(upgrade.level));
-
-    upgrade.getInfo = amount =>
-        Utils.getMathTo(
-            getDescription(upgrade.level),
-            getDescription(upgrade.level + amount)
-        );
-
-    upgrade.boughtOrRefunded = () => {
+    upgrade.boughtOrRefunded = (_) => {
+        updateRates();
         theory.invalidatePrimaryEquation();
         theory.invalidateSecondaryEquation();
     };
 
-    // Standard publication control.
+    upgrade.getDescription = (_) =>
+        Utils.getMath(
+            "\\dot{P}=" + pRate.toString(2) +
+            ",\\quad \\dot{T}=" + tRate.toString(2)
+        );
+
+    upgrade.getInfo = (amount) => {
+        let oldP = BigNumber.TEN.pow(upgrade.level + 1);
+        let newP = BigNumber.TEN.pow(upgrade.level + amount + 1);
+
+        let oldT = BigNumber.from(11).pow(upgrade.level);
+        let newT = BigNumber.from(11).pow(upgrade.level + amount);
+
+        oldT = oldT.mul(10).div(oldP);
+        newT = newT.mul(10).div(newP);
+
+        return Utils.getMathTo(
+            "\\dot{P}=" + oldP.toString(2) +
+            ",\\quad \\dot{T}=" + oldT.toString(2),
+            "\\dot{P}=" + newP.toString(2) +
+            ",\\quad \\dot{T}=" + newT.toString(2)
+        );
+    };
+
     theory.createPublicationUpgrade(
-        1,
+        0,
         tCurrency,
-        1e10
+        BigNumber.from("1e10")
     );
 };
 
-let tick = (elapsedTime, multiplier) => {
+var updateRates = () => {
+    let level = upgrade.level;
+
+    pRate = BigNumber.TEN.pow(level + 1);
+
+    let cost = BigNumber.from(10).mul(
+        BigNumber.from(11).pow(level)
+    );
+
+    tRate = cost.div(pRate);
+};
+
+var tick = (elapsedTime, multiplier) => {
     let dt = BigNumber.from(elapsedTime * multiplier);
 
-    let n = upgrade.level;
-
-    // P production: 10^(n+1)
-    let pGain = BigNumber.TEN.pow(n + 1);
-
-    // Upgrade cost: 10 * 11^n
-    let cost =
-        BigNumber.TEN * BigNumber.from(11).pow(n);
-
-    // T production: upgrade cost / P production
-    let tGain = cost / pGain;
-
-    // Publication multiplier.
-    let bonus = theory.publicationMultiplier;
-
-    pCurrency.value += dt * bonus * pGain;
-    tCurrency.value += dt * bonus * tGain;
+    pCurrency.value += dt * pRate;
+    tCurrency.value += dt * theory.publicationMultiplier * tRate;
 };
 
-let getPrimaryEquation = () => {
-    return "\\dot{P}=10^{n+1},\\quad\\dot{T}=1.1^n";
-};
+var getPrimaryEquation = () =>
+    "\\dot{P}=10^{n+1},\\quad \\dot{T}=1.1^n";
 
-let getSecondaryEquation = () => {
-    return "C=10\\cdot11^n";
-};
+var getSecondaryEquation = () =>
+    "n=" + upgrade.level;
 
-let getPublicationMultiplier = tau => {
-    return tau.pow(0.164) / BigNumber.THREE;
-};
+var getTau = () => tCurrency.value;
 
-let getPublicationMultiplierFormula = symbol => {
-    return "\\frac{" + symbol + "^{0.164}}{3}";
-};
+var getPublicationMultiplier = (tau) =>
+    tau.pow(0.1);
 
-let getTau = () => tCurrency.value;
+var getPublicationMultiplierFormula = (symbol) =>
+    symbol + "^{0.1}";
 
-let get2DGraphValue = () => {
-    return tCurrency.value.sign *
-        (BigNumber.ONE + tCurrency.value.abs())
-        .log10()
-        .toNumber();
-};
+var get2DGraphValue = () =>
+    tCurrency.value.sign *
+    (BigNumber.ONE + tCurrency.value.abs()).log10().toNumber();
 
 init();
