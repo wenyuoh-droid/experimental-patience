@@ -1,5 +1,5 @@
 
-import { ExponentialCost, FreeCost } from "./api/Costs";
+import { ExponentialCost } from "./api/Costs";
 import { BigNumber } from "./api/BigNumber";
 import { theory } from "./api/Theory";
 import { Utils } from "./api/Utils";
@@ -8,7 +8,7 @@ var id = "experimental_patience";
 var name = "Experimental Patience";
 var description = "A theory about patience.";
 var authors = "Experimental Patience";
-var version = 3;
+var version = 4;
 
 var pCurrency;
 var tCurrency;
@@ -67,7 +67,7 @@ var init = () => {
     theory.createBuyAllUpgrade(
         1,
         pCurrency,
-        new FreeCost()
+        0
     );
 
     // Autobuyer costs 1e50 P.
