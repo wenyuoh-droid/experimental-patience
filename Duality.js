@@ -8,13 +8,44 @@ var id = "experimental_patience";
 var name = "Experimental Patience";
 var description = "A theory about patience.";
 var authors = "Experimental Patience";
-var version = 5;
+var version = 6;
 
 var pCurrency;
 var tCurrency;
 var upgrade;
 
 var pRate = BigNumber.TEN;
+
+var getPRate = (level) =>
+    BigNumber.TEN.pow(level + 1);
+
+var getTValue = (level) => {
+    let cost = BigNumber.from(10) *
+        BigNumber.from(11).pow(level);
+
+    return cost / getPRate(level);
+};
+
+var updateRates = () => {
+    pRate = getPRate(upgrade.level);
+};
+
+// Save internal state
+var getInternalState = () => JSON.stringify({
+    pRate: pRate.toBase64String()
+});
+
+// Restore internal state after upgrades have loaded
+var setInternalState = (stateStr) => {
+    if (stateStr) {
+        let state = JSON.parse(stateStr);
+
+        pRate = BigNumber.fromBase64String(state.pRate) ?? pRate;
+    }
+
+    // Always synchronize with the saved upgrade level
+    updateRates();
+};
 
 var init = () => {
     pCurrency = theory.createCurrency("P", "P");
@@ -51,30 +82,11 @@ var init = () => {
         theory.invalidateSecondaryEquation();
     };
 
-    // Permanent upgrades
     theory.createPublicationUpgrade(0, pCurrency, 1e10);
-
-    // Free Buy All
     theory.createBuyAllUpgrade(1, pCurrency, 0);
-
-    // Autobuyer costs 1e50 P
     theory.createAutoBuyerUpgrade(2, pCurrency, 1e50);
 
     updateRates();
-};
-
-var getPRate = (level) =>
-    BigNumber.TEN.pow(level + 1);
-
-var getTValue = (level) => {
-    let cost = BigNumber.from(10) *
-        BigNumber.from(11).pow(level);
-
-    return cost / getPRate(level);
-};
-
-var updateRates = () => {
-    pRate = getPRate(upgrade.level);
 };
 
 var tick = (elapsedTime, multiplier) => {
