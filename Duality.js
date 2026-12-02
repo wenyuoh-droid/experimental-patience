@@ -8,7 +8,7 @@ var id = "experimental_patience";
 var name = "Experimental Patience";
 var description = "A theory about patience.";
 var authors = "Experimental Patience";
-var version = 6;
+var version = 7;
 
 var pCurrency;
 var tCurrency;
@@ -103,7 +103,7 @@ var getSecondaryEquation = () =>
 var getTau = () => tCurrency.value;
 
 var getPublicationMultiplier = (tau) =>
-    tau.pow(0.1);
+    tau.pow(0.5);
 
 var getPublicationMultiplierFormula = (symbol) =>
     symbol + "^{0.1}";
