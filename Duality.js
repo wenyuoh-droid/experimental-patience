@@ -103,10 +103,10 @@ var getSecondaryEquation = () =>
 var getTau = () => tCurrency.value;
 
 var getPublicationMultiplier = (tau) =>
-    tau.pow(0.5);
+    tau.pow(1);
 
 var getPublicationMultiplierFormula = (symbol) =>
-    symbol + "^{0.5}";
+    symbol + "^{0.1}";
 
 var get2DGraphValue = () =>
     tCurrency.value.sign *
