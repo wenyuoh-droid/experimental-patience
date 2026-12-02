@@ -106,7 +106,7 @@ var getPublicationMultiplier = (tau) =>
     tau.pow(0.5);
 
 var getPublicationMultiplierFormula = (symbol) =>
-    symbol + "^{0.1}";
+    symbol + "^{0.5}";
 
 var get2DGraphValue = () =>
     tCurrency.value.sign *
