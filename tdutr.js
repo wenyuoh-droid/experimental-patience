@@ -8,7 +8,7 @@ var id = "s_and_p_theory";
 var name = "S and P";
 var description = "A theory based on s and p.";
 var authors = "Custom";
-var version = 4;
+var version = 5;
 
 // =====================================
 // CONFIGURATION
@@ -17,24 +17,20 @@ var version = 4;
 var S_PER_LEVEL = 0.01;
 var P_PER_PURCHASE = 0.001;
 
-// Add future upgrades here.
-// Upgrades automatically unlock in order.
+var PERMANENT_S_BONUS = 0.05;
 
 var upgradeDefinitions = [
     {
         cost: 0,
-        multiplier: 1,
-        description: "Base s production"
+        multiplier: 1
     },
     {
         cost: 0.1,
-        multiplier: 1.25,
-        description: "1.25x s gain"
+        multiplier: 1.25
     },
     {
         cost: 0.15,
-        multiplier: 1.5,
-        description: "1.5x s gain"
+        multiplier: 1.5
     }
 ];
 
@@ -46,6 +42,7 @@ var sCurrency;
 var pCurrency;
 
 var upgrades = [];
+var skillUpgrade;
 
 var maxS = BigNumber.ZERO;
 
@@ -53,11 +50,13 @@ var maxS = BigNumber.ZERO;
 // PRODUCTION
 // =====================================
 
-var getSRateForLevels = (levels) => {
+var getSRateForLevels = (levels, permanentLevel) => {
     if (levels[0] == 0)
         return BigNumber.ZERO;
 
-    let rate = S_PER_LEVEL;
+    let rate =
+        S_PER_LEVEL *
+        (1 + PERMANENT_S_BONUS * permanentLevel);
 
     for (let i = 1; i < upgradeDefinitions.length; i++) {
         rate *= Math.pow(
@@ -70,8 +69,10 @@ var getSRateForLevels = (levels) => {
 };
 
 var getSRate = () => {
-    let levels = upgrades.map(u => u.level);
-    return getSRateForLevels(levels);
+    return getSRateForLevels(
+        upgrades.map(u => u.level),
+        skillUpgrade.level
+    );
 };
 
 // =====================================
@@ -93,6 +94,33 @@ var init = () => {
     sCurrency = theory.createCurrency("s", "s");
     pCurrency = theory.createCurrency("p", "p");
 
+    // Permanent skill gain upgrade
+    skillUpgrade = theory.createPermanentUpgrade(
+        0,
+        sCurrency,
+        new ConstantCost(1)
+    );
+
+    skillUpgrade.getDescription = (_) =>
+        Utils.getMath(
+            "+5\\%\\text{ s gain per level}"
+        );
+
+    skillUpgrade.getInfo = (amount) => {
+        let oldBonus =
+            1 + PERMANENT_S_BONUS * skillUpgrade.level;
+
+        let newBonus =
+            1 + PERMANENT_S_BONUS *
+            (skillUpgrade.level + amount);
+
+        return Utils.getMathTo(
+            "s\\text{ gain}\\times" + oldBonus.toFixed(2),
+            "s\\text{ gain}\\times" + newBonus.toFixed(2)
+        );
+    };
+
+    // Regular upgrades
     for (let i = 0; i < upgradeDefinitions.length; i++) {
         let definition = upgradeDefinitions[i];
 
@@ -127,8 +155,15 @@ var init = () => {
 
             newLevels[i] += amount;
 
-            let oldRate = getSRateForLevels(oldLevels);
-            let newRate = getSRateForLevels(newLevels);
+            let oldRate = getSRateForLevels(
+                oldLevels,
+                skillUpgrade.level
+            );
+
+            let newRate = getSRateForLevels(
+                newLevels,
+                skillUpgrade.level
+            );
 
             return Utils.getMathTo(
                 "\\dot{s}=" + oldRate.toString(4),
@@ -174,11 +209,14 @@ var tick = (elapsedTime, multiplier) => {
 var getPrimaryEquation = () => {
     let equation = "\\dot{s}=" + S_PER_LEVEL;
 
+    equation +=
+        "\\left(1+0.05l\\right)";
+
     for (let i = 1; i < upgradeDefinitions.length; i++) {
         equation +=
             "\\cdot " +
             upgradeDefinitions[i].multiplier +
-            "^{" + "u_" + (i + 1) + "}";
+            "^{u_{" + (i + 1) + "}}";
     }
 
     return equation;
