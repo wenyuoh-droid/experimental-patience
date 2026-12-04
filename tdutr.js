@@ -1,6 +1,6 @@
 
 import { BigNumber } from "./api/BigNumber";
-import { FreeCost } from "./api/Costs";
+import { FreeCost, ConstantCost } from "./api/Costs";
 import { theory } from "./api/Theory";
 import { Utils } from "./api/Utils";
 
@@ -8,17 +8,23 @@ var id = "s_and_p_theory";
 var name = "S and P";
 var description = "A theory based on s and p.";
 var authors = "Custom";
-var version = 1;
+var version = 2;
 
 // =====================================
 // CONFIGURATION
 // =====================================
 
-// Amount of s generated per second per level
+// Base s production per second
 var S_PER_LEVEL = 0.01;
 
-// Amount of p given per upgrade purchase
+// s production multiplier from upgrade 2
+var S_MULTIPLIER = 1.25;
+
+// p awarded by each upgrade purchase
 var P_PER_PURCHASE = 0.001;
+
+// Cost of upgrade 2
+var SECOND_UPGRADE_COST = 0.1;
 
 // =====================================
 // VARIABLES
@@ -26,7 +32,36 @@ var P_PER_PURCHASE = 0.001;
 
 var sCurrency;
 var pCurrency;
+
 var sUpgrade;
+var sBoostUpgrade;
+
+// =====================================
+// PRODUCTION CALCULATIONS
+// =====================================
+
+var getSRateForLevels = (firstLevel, secondLevel) => {
+    if (firstLevel == 0)
+        return BigNumber.ZERO;
+
+    return BigNumber.from(
+        S_PER_LEVEL * Math.pow(S_MULTIPLIER, secondLevel)
+    );
+};
+
+var getSRate = () =>
+    getSRateForLevels(
+        sUpgrade.level,
+        sBoostUpgrade.level
+    );
+
+// =====================================
+// AVAILABILITY
+// =====================================
+
+var updateAvailability = () => {
+    sBoostUpgrade.isAvailable = sUpgrade.level > 0;
+};
 
 // =====================================
 // INITIALIZATION
@@ -34,55 +69,103 @@ var sUpgrade;
 
 var init = () => {
 
-    // Create currencies
+    // Currencies
     sCurrency = theory.createCurrency("s", "s");
     pCurrency = theory.createCurrency("p", "p");
 
-    // Main upgrade
+    // ---------------------------------
+    // Upgrade 1: Base production
+    // ---------------------------------
+
     sUpgrade = theory.createUpgrade(
         0,
         sCurrency,
         new FreeCost()
     );
 
-    // Maximum of 1 level
     sUpgrade.maxLevel = 1;
 
-    // Upgrade description
     sUpgrade.getDescription = (_) =>
         Utils.getMath(
-            "\\dot{s}=" +
-            getSRate(sUpgrade.level).toString(2)
+            "\\dot{s}=" + getSRate().toString(4) +
+            ",\\quad p+" + P_PER_PURCHASE
         );
 
-    // Upgrade information
     sUpgrade.getInfo = (amount) => {
-        let oldRate = getSRate(sUpgrade.level);
-        let newRate = getSRate(sUpgrade.level + amount);
+        let oldRate = getSRateForLevels(
+            sUpgrade.level,
+            sBoostUpgrade.level
+        );
+
+        let newRate = getSRateForLevels(
+            sUpgrade.level + amount,
+            sBoostUpgrade.level
+        );
 
         return Utils.getMathTo(
-            "\\dot{s}=" + oldRate.toString(2),
-            "\\dot{s}=" + newRate.toString(2)
+            "\\dot{s}=" + oldRate.toString(4),
+            "\\dot{s}=" + newRate.toString(4)
         );
     };
 
-    // Reward p when purchased
     sUpgrade.bought = (amount) => {
         pCurrency.value += BigNumber.from(
             P_PER_PURCHASE * amount
         );
 
+        updateAvailability();
+
         theory.invalidatePrimaryEquation();
-        theory.invalidateSecondaryEquation();
+        theory.invalidateTertiaryEquation();
     };
+
+    // ---------------------------------
+    // Upgrade 2: Production multiplier
+    // ---------------------------------
+
+    sBoostUpgrade = theory.createUpgrade(
+        1,
+        sCurrency,
+        new ConstantCost(SECOND_UPGRADE_COST)
+    );
+
+    sBoostUpgrade.maxLevel = 1;
+    sBoostUpgrade.isAvailable = false;
+
+    sBoostUpgrade.getDescription = (_) =>
+        Utils.getMath(
+            "\\dot{s}\\times" + S_MULTIPLIER +
+            ",\\quad p+" + P_PER_PURCHASE
+        );
+
+    sBoostUpgrade.getInfo = (amount) => {
+        let oldRate = getSRateForLevels(
+            sUpgrade.level,
+            sBoostUpgrade.level
+        );
+
+        let newRate = getSRateForLevels(
+            sUpgrade.level,
+            sBoostUpgrade.level + amount
+        );
+
+        return Utils.getMathTo(
+            "\\dot{s}=" + oldRate.toString(4),
+            "\\dot{s}=" + newRate.toString(4)
+        );
+    };
+
+    sBoostUpgrade.bought = (amount) => {
+        pCurrency.value += BigNumber.from(
+            P_PER_PURCHASE * amount
+        );
+
+        theory.invalidatePrimaryEquation();
+        theory.invalidateTertiaryEquation();
+    };
+
+    updateAvailability();
 };
-
-// =====================================
-// PRODUCTION
-// =====================================
-
-var getSRate = (level) =>
-    BigNumber.from(S_PER_LEVEL * level);
 
 // =====================================
 // TICK
@@ -90,12 +173,13 @@ var getSRate = (level) =>
 
 var tick = (elapsedTime, multiplier) => {
 
+    updateAvailability();
+
     let dt = BigNumber.from(
         elapsedTime * multiplier
     );
 
-    sCurrency.value +=
-        dt * getSRate(sUpgrade.level);
+    sCurrency.value += dt * getSRate();
 };
 
 // =====================================
@@ -103,12 +187,16 @@ var tick = (elapsedTime, multiplier) => {
 // =====================================
 
 var getPrimaryEquation = () =>
-    "\\dot{s}=" +
-    S_PER_LEVEL +
-    "\\cdot n";
+    "\\dot{s}=" + S_PER_LEVEL +
+    "\\cdot " + S_MULTIPLIER +
+    "^b";
 
 var getSecondaryEquation = () =>
     "T_{13}=\\max(s)";
+
+// Current s production readout
+var getTertiaryEquation = () =>
+    "\\dot{s}=" + getSRate().toString(4) + "/s";
 
 // =====================================
 // THEORY CURRENCY
