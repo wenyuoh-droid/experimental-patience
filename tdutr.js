@@ -1,6 +1,10 @@
 
 import { BigNumber } from "./api/BigNumber";
-import { FreeCost, ConstantCost, CustomCost } from "./api/Costs";
+import {
+    FreeCost,
+    ConstantCost,
+    CompositeCost
+} from "./api/Costs";
 import { theory } from "./api/Theory";
 import { Utils } from "./api/Utils";
 
@@ -8,7 +12,7 @@ var id = "s_and_p_theory";
 var name = "S and P";
 var description = "A theory based on s and p.";
 var authors = "Custom";
-var version = 8;
+var version = 9;
 
 // =====================================
 // CONFIGURATION
@@ -19,18 +23,9 @@ var P_PER_PURCHASE = 0.001;
 var PERMANENT_S_BONUS = 0.05;
 
 var upgradeDefinitions = [
-    {
-        cost: 0,
-        multiplier: 1
-    },
-    {
-        cost: 0.1,
-        multiplier: 1.25
-    },
-    {
-        cost: 0.15,
-        multiplier: 1.5
-    },
+    { cost: 0, multiplier: 1 },
+    { cost: 0.1, multiplier: 1.25 },
+    { cost: 0.15, multiplier: 1.5 },
     {
         levels: [
             { cost: 0.2, multiplier: 1.4, pReward: 0.001 },
@@ -66,7 +61,6 @@ var getSRateForLevels = (levels, permanentLevel) => {
 
     for (let i = 1; i < upgradeDefinitions.length; i++) {
         let definition = upgradeDefinitions[i];
-
         let level = levels[i];
 
         if (definition.levels) {
@@ -87,12 +81,11 @@ var getSRateForLevels = (levels, permanentLevel) => {
     return BigNumber.from(rate);
 };
 
-var getSRate = () => {
-    return getSRateForLevels(
+var getSRate = () =>
+    getSRateForLevels(
         upgrades.map(u => u.level),
         skillUpgrade.level
     );
-};
 
 // =====================================
 // UPGRADE AVAILABILITY
@@ -151,17 +144,17 @@ var init = () => {
         if (i == 0) {
             cost = new FreeCost();
         }
-        else if (definition.levels) {
-            cost = new CustomCost((level) => {
-                let safeLevel = Math.min(
-                    Math.max(0, Math.floor(level)),
-                    definition.levels.length - 1
-                );
-
-                return BigNumber.from(
-                    definition.levels[safeLevel].cost
-                );
-            });
+        else if (i == 3) {
+            // Three different costs, without CustomCost
+            cost = new CompositeCost(
+                1,
+                new ConstantCost(0.2),
+                new CompositeCost(
+                    1,
+                    new ConstantCost(0.6),
+                    new ConstantCost(2)
+                )
+            );
         }
         else {
             cost = new ConstantCost(definition.cost);
