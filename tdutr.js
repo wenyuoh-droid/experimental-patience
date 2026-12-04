@@ -8,7 +8,7 @@ var id = "s_and_p_theory";
 var name = "S and P";
 var description = "A theory based on s and p.";
 var authors = "Custom";
-var version = 7;
+var version = 8;
 
 // =====================================
 // CONFIGURATION
@@ -16,7 +16,6 @@ var version = 7;
 
 var S_PER_LEVEL = 0.01;
 var P_PER_PURCHASE = 0.001;
-
 var PERMANENT_S_BONUS = 0.05;
 
 var upgradeDefinitions = [
@@ -67,9 +66,15 @@ var getSRateForLevels = (levels, permanentLevel) => {
 
     for (let i = 1; i < upgradeDefinitions.length; i++) {
         let definition = upgradeDefinitions[i];
+
         let level = levels[i];
 
         if (definition.levels) {
+            level = Math.min(
+                level,
+                definition.levels.length
+            );
+
             for (let j = 0; j < level; j++) {
                 rate *= definition.levels[j].multiplier;
             }
@@ -126,7 +131,10 @@ var init = () => {
 
         let newBonus =
             1 + PERMANENT_S_BONUS *
-            (skillUpgrade.level + amount);
+            Math.min(
+                skillUpgrade.maxLevel,
+                skillUpgrade.level + amount
+            );
 
         return Utils.getMathTo(
             "s\\text{ gain}\\times" + oldBonus.toFixed(2),
@@ -144,11 +152,16 @@ var init = () => {
             cost = new FreeCost();
         }
         else if (definition.levels) {
-            cost = new CustomCost((level) =>
-                BigNumber.from(
-                    definition.levels[level].cost
-                )
-            );
+            cost = new CustomCost((level) => {
+                let safeLevel = Math.min(
+                    Math.max(0, Math.floor(level)),
+                    definition.levels.length - 1
+                );
+
+                return BigNumber.from(
+                    definition.levels[safeLevel].cost
+                );
+            });
         }
         else {
             cost = new ConstantCost(definition.cost);
@@ -188,7 +201,10 @@ var init = () => {
             let oldLevels = upgrades.map(u => u.level);
             let newLevels = oldLevels.slice();
 
-            newLevels[i] += amount;
+            newLevels[i] = Math.min(
+                upgrade.maxLevel,
+                newLevels[i] + amount
+            );
 
             let oldRate = getSRateForLevels(
                 oldLevels,
@@ -207,10 +223,27 @@ var init = () => {
         };
 
         upgrade.bought = (amount) => {
-            let pReward = P_PER_PURCHASE * amount;
+            let pReward = 0;
 
-            if (i == 3 && upgrade.level >= 3) {
-                pReward += P_PER_PURCHASE;
+            if (definition.levels) {
+                let firstBoughtLevel = Math.max(
+                    0,
+                    upgrade.level - amount
+                );
+
+                for (
+                    let j = firstBoughtLevel;
+                    j < upgrade.level;
+                    j++
+                ) {
+                    if (definition.levels[j]) {
+                        pReward +=
+                            definition.levels[j].pReward;
+                    }
+                }
+            }
+            else {
+                pReward = P_PER_PURCHASE * amount;
             }
 
             pCurrency.value += BigNumber.from(pReward);
