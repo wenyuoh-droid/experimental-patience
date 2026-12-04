@@ -1,6 +1,6 @@
 
 import { BigNumber } from "./api/BigNumber";
-import { FreeCost, ConstantCost } from "./api/Costs";
+import { FreeCost, ConstantCost, CustomCost } from "./api/Costs";
 import { theory } from "./api/Theory";
 import { Utils } from "./api/Utils";
 
@@ -8,7 +8,7 @@ var id = "s_and_p_theory";
 var name = "S and P";
 var description = "A theory based on s and p.";
 var authors = "Custom";
-var version = 5;
+var version = 7;
 
 // =====================================
 // CONFIGURATION
@@ -31,6 +31,13 @@ var upgradeDefinitions = [
     {
         cost: 0.15,
         multiplier: 1.5
+    },
+    {
+        levels: [
+            { cost: 0.2, multiplier: 1.4, pReward: 0.001 },
+            { cost: 0.6, multiplier: 1.55, pReward: 0.001 },
+            { cost: 2, multiplier: 1.75, pReward: 0.002 }
+        ]
     }
 ];
 
@@ -59,10 +66,17 @@ var getSRateForLevels = (levels, permanentLevel) => {
         (1 + PERMANENT_S_BONUS * permanentLevel);
 
     for (let i = 1; i < upgradeDefinitions.length; i++) {
-        rate *= Math.pow(
-            upgradeDefinitions[i].multiplier,
-            levels[i]
-        );
+        let definition = upgradeDefinitions[i];
+        let level = levels[i];
+
+        if (definition.levels) {
+            for (let j = 0; j < level; j++) {
+                rate *= definition.levels[j].multiplier;
+            }
+        }
+        else {
+            rate *= Math.pow(definition.multiplier, level);
+        }
     }
 
     return BigNumber.from(rate);
@@ -94,17 +108,17 @@ var init = () => {
     sCurrency = theory.createCurrency("s", "s");
     pCurrency = theory.createCurrency("p", "p");
 
-    // Permanent skill gain upgrade
+    // Permanent upgrade
     skillUpgrade = theory.createPermanentUpgrade(
         0,
         sCurrency,
         new ConstantCost(1)
     );
 
+    skillUpgrade.maxLevel = 1;
+
     skillUpgrade.getDescription = (_) =>
-        Utils.getMath(
-            "+5\\%\\text{ s gain per level}"
-        );
+        Utils.getMath("+5\\%\\text{ s gain}");
 
     skillUpgrade.getInfo = (amount) => {
         let oldBonus =
@@ -124,9 +138,21 @@ var init = () => {
     for (let i = 0; i < upgradeDefinitions.length; i++) {
         let definition = upgradeDefinitions[i];
 
-        let cost = i == 0
-            ? new FreeCost()
-            : new ConstantCost(definition.cost);
+        let cost;
+
+        if (i == 0) {
+            cost = new FreeCost();
+        }
+        else if (definition.levels) {
+            cost = new CustomCost((level) =>
+                BigNumber.from(
+                    definition.levels[level].cost
+                )
+            );
+        }
+        else {
+            cost = new ConstantCost(definition.cost);
+        }
 
         let upgrade = theory.createUpgrade(
             i,
@@ -134,13 +160,22 @@ var init = () => {
             cost
         );
 
-        upgrade.maxLevel = 1;
+        upgrade.maxLevel = definition.levels
+            ? definition.levels.length
+            : 1;
+
         upgrade.isAvailable = i == 0;
 
         upgrade.getDescription = (_) => {
             if (i == 0) {
                 return Utils.getMath(
                     "\\dot{s}=" + S_PER_LEVEL
+                );
+            }
+
+            if (definition.levels) {
+                return Utils.getMath(
+                    "\\dot{s}\\times\\{1.4,1.55,1.75\\}"
                 );
             }
 
@@ -172,9 +207,13 @@ var init = () => {
         };
 
         upgrade.bought = (amount) => {
-            pCurrency.value += BigNumber.from(
-                P_PER_PURCHASE * amount
-            );
+            let pReward = P_PER_PURCHASE * amount;
+
+            if (i == 3 && upgrade.level >= 3) {
+                pReward += P_PER_PURCHASE;
+            }
+
+            pCurrency.value += BigNumber.from(pReward);
 
             updateAvailability();
 
@@ -206,21 +245,11 @@ var tick = (elapsedTime, multiplier) => {
 // EQUATIONS
 // =====================================
 
-var getPrimaryEquation = () => {
-    let equation = "\\dot{s}=" + S_PER_LEVEL;
-
-    equation +=
-        "\\left(1+0.05l\\right)";
-
-    for (let i = 1; i < upgradeDefinitions.length; i++) {
-        equation +=
-            "\\cdot " +
-            upgradeDefinitions[i].multiplier +
-            "^{u_{" + (i + 1) + "}}";
-    }
-
-    return equation;
-};
+var getPrimaryEquation = () =>
+    "\\dot{s}=0.01(1+0.05l)" +
+    "1.25^{u_2}" +
+    "1.5^{u_3}" +
+    "M_4(u_4)";
 
 var getSecondaryEquation = () =>
     "T_{13}=\\max(s)";
